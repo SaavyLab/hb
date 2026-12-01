@@ -13,13 +13,13 @@ pub fn insert_record(
     params: &InsertRecordParams<'_>,
 ) -> rusqlite::Result<usize> {
     const SQL: &str = "INSERT INTO records (broker_id, ordinal, payload, note) VALUES (:broker_id, :ordinal, :payload, :note)";
-    connection.execute(
-        SQL,
-        rusqlite::named_params! {
-            ":broker_id" : params.broker_id, ":ordinal" : params.ordinal, ":payload"
-            : params.payload, ":note" : params.note,
-        },
-    )
+    let mut statement = connection.prepare_cached(SQL)?;
+    statement.execute(rusqlite::named_params! {
+        ":broker_id": params.broker_id,
+        ":ordinal": params.ordinal,
+        ":payload": params.payload,
+        ":note": params.note,
+    })
 }
 #[derive(Debug, Clone)]
 pub struct UpdateRecordParams<'a> {
@@ -31,12 +31,11 @@ pub fn update_record(
     params: &UpdateRecordParams<'_>,
 ) -> rusqlite::Result<usize> {
     const SQL: &str = "UPDATE records SET note = :note WHERE broker_id = :broker_id";
-    connection.execute(
-        SQL,
-        rusqlite::named_params! {
-            ":note" : params.note, ":broker_id" : params.broker_id,
-        },
-    )
+    let mut statement = connection.prepare_cached(SQL)?;
+    statement.execute(rusqlite::named_params! {
+        ":note": params.note,
+        ":broker_id": params.broker_id,
+    })
 }
 #[derive(Debug, Clone)]
 pub struct GetRecordParams<'a> {
@@ -60,14 +59,14 @@ pub fn get_record(
     statement
         .query_row(
             rusqlite::named_params! {
-                ":broker_id" : params.broker_id,
+                ":broker_id": params.broker_id,
             },
             |row| {
-                const COLUMN_ID: usize = 0usize;
-                const COLUMN_BROKER_ID: usize = 1usize;
-                const COLUMN_ORDINAL: usize = 2usize;
-                const COLUMN_PAYLOAD: usize = 3usize;
-                const COLUMN_NOTE: usize = 4usize;
+                const COLUMN_ID: usize = 0;
+                const COLUMN_BROKER_ID: usize = 1;
+                const COLUMN_ORDINAL: usize = 2;
+                const COLUMN_PAYLOAD: usize = 3;
+                const COLUMN_NOTE: usize = 4;
                 Ok(GetRecordRow {
                     id: row.get(COLUMN_ID)?,
                     broker_id: row.get(COLUMN_BROKER_ID)?,
@@ -91,11 +90,11 @@ pub fn list_records(connection: &rusqlite::Connection) -> rusqlite::Result<Vec<L
     const SQL: &str = "SELECT id, broker_id, ordinal, payload, note FROM records ORDER BY ordinal";
     let mut statement = connection.prepare_cached(SQL)?;
     let rows = statement.query_map(rusqlite::params![], |row| {
-        const COLUMN_ID: usize = 0usize;
-        const COLUMN_BROKER_ID: usize = 1usize;
-        const COLUMN_ORDINAL: usize = 2usize;
-        const COLUMN_PAYLOAD: usize = 3usize;
-        const COLUMN_NOTE: usize = 4usize;
+        const COLUMN_ID: usize = 0;
+        const COLUMN_BROKER_ID: usize = 1;
+        const COLUMN_ORDINAL: usize = 2;
+        const COLUMN_PAYLOAD: usize = 3;
+        const COLUMN_NOTE: usize = 4;
         Ok(ListRecordsRow {
             id: row.get(COLUMN_ID)?,
             broker_id: row.get(COLUMN_BROKER_ID)?,
@@ -135,14 +134,14 @@ pub fn find_repeated(
     statement
         .query_row(
             rusqlite::named_params! {
-                ":ordinal" : params.ordinal,
+                ":ordinal": params.ordinal,
             },
             |row| {
-                const COLUMN_ID: usize = 0usize;
-                const COLUMN_BROKER_ID: usize = 1usize;
-                const COLUMN_ORDINAL: usize = 2usize;
-                const COLUMN_PAYLOAD: usize = 3usize;
-                const COLUMN_NOTE: usize = 4usize;
+                const COLUMN_ID: usize = 0;
+                const COLUMN_BROKER_ID: usize = 1;
+                const COLUMN_ORDINAL: usize = 2;
+                const COLUMN_PAYLOAD: usize = 3;
+                const COLUMN_NOTE: usize = 4;
                 Ok(FindRepeatedRow {
                     id: row.get(COLUMN_ID)?,
                     broker_id: row.get(COLUMN_BROKER_ID)?,
@@ -168,7 +167,7 @@ pub fn get_custom_ordinal(
     statement
         .query_row(
             rusqlite::named_params! {
-                ":broker_id" : params.broker_id,
+                ":broker_id": params.broker_id,
             },
             |row| row.get(COLUMN_ORDINAL),
         )

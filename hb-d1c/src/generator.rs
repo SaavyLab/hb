@@ -402,7 +402,22 @@ mod tests {
     #[test]
     fn generated_rust_is_rustfmt_idempotent() {
         let (root, config) = fixture(Target::Rusqlite);
+        fs::write(
+            root.path().join("db/queries/items.sql"),
+            "-- name: UpsertItem :exec\nINSERT INTO item(id, name) VALUES (:id, :name) ON CONFLICT(id) DO UPDATE SET name = excluded.name;\n-- name: GetItem :one\nSELECT id, name FROM item WHERE id = :id AND name LIKE :pattern;\n",
+        )
+        .unwrap();
         let plan = plan(&config, root.path()).unwrap();
+        let items_source = plan
+            .files
+            .iter()
+            .find(|(path, _)| path.ends_with("items.rs"))
+            .map(|(_, source)| source.as_str())
+            .unwrap();
+        assert!(items_source.contains("connection.prepare_cached(SQL)?"));
+        assert!(!items_source.contains("connection.execute("));
+        assert!(items_source.contains("\":id\": params.id,\n"));
+        assert!(items_source.contains("\":name\": params.name,\n"));
         for (path, source) in plan
             .files
             .iter()

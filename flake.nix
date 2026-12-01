@@ -37,7 +37,10 @@
       };
       clippy = pkgs.writeShellApplication {
         name = "hb-clippy";
-        runtimeInputs = [ rustToolchain ];
+        runtimeInputs = [
+          rustToolchain
+          pkgs.stdenv.cc
+        ];
         text = ''
           cargo clippy --manifest-path hb-auth/Cargo.toml --all-targets -- -D warnings
           cargo clippy --manifest-path hb-d1c/Cargo.toml --all-targets -- -D warnings
@@ -45,7 +48,10 @@
       };
       test = pkgs.writeShellApplication {
         name = "hb-test";
-        runtimeInputs = [ rustToolchain ];
+        runtimeInputs = [
+          rustToolchain
+          pkgs.stdenv.cc
+        ];
         text = ''
           cargo test --manifest-path hb-auth/Cargo.toml
           cargo test --manifest-path hb-d1c/Cargo.toml
@@ -55,6 +61,7 @@
         name = "hb-package-d1c";
         runtimeInputs = [
           rustToolchain
+          pkgs.stdenv.cc
           pkgs.gnused
         ];
         text = ''
@@ -72,6 +79,33 @@
           ${packageD1c}/bin/hb-package-d1c
         '';
       };
+      d1cPackage =
+        let
+          fs = pkgs.lib.fileset;
+        in
+        pkgs.rustPlatform.buildRustPackage {
+          pname = "hb-d1c";
+          version = (builtins.fromTOML (builtins.readFile ./hb-d1c/Cargo.toml)).package.version;
+          src = fs.toSource {
+            root = ./hb-d1c;
+            fileset = fs.unions [
+              ./hb-d1c/Cargo.toml
+              ./hb-d1c/Cargo.lock
+              ./hb-d1c/src
+              ./hb-d1c/tests
+              ./hb-d1c/README.md
+              ./hb-d1c/GETTING_STARTED.md
+              ./hb-d1c/QUERY_FORMAT.md
+              ./hb-d1c/LICENSE
+            ];
+          };
+          cargoLock.lockFile = ./hb-d1c/Cargo.lock;
+          nativeCheckInputs = [ pkgs.rustfmt ];
+          meta = {
+            description = "Strict SQL-to-Rust generator for Cloudflare D1 and rusqlite";
+            mainProgram = "d1c";
+          };
+        };
       mkApp = package: name: description: {
         type = "app";
         program = "${package}/bin/${name}";
@@ -79,6 +113,12 @@
       };
     in
     {
+      packages.${system} = {
+        default = d1cPackage;
+        hb-d1c = d1cPackage;
+        d1c = d1cPackage;
+      };
+
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           rustToolchain
