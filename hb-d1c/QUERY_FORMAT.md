@@ -53,11 +53,12 @@ There is no manually maintained positional correspondence in rusqlite code.
 
 ### Inference
 
-SQLite statement preparation does not report parameter types. The analyzer infers only straightforward column-bound contexts:
+SQLite statement preparation does not report parameter types. The analyzer infers straightforward column-bound and integer-bound contexts, including through table aliases:
 
-- `INSERT` value placeholders paired with target columns;
+- `INSERT` value placeholders paired with target columns and `ON CONFLICT ... DO UPDATE SET` assignments;
 - `UPDATE column = :parameter` assignments;
-- direct comparisons such as `column = :parameter` and `:parameter < column`.
+- direct comparisons (`=`, `!=`, `<`, `<=`, `>`, `>=`, `IS`), `BETWEEN`, `IN (...)`, and `LIKE` against resolved columns;
+- `LIMIT :limit` and `OFFSET :offset` (`i64`).
 
 Inference uses the migration declaration and conservative nullability. If no unique type can be proved, generation fails with an instruction to add `-- params:`.
 
@@ -102,9 +103,16 @@ SELECT count(*) AS count FROM events;
 
 Generated fields and query functions must be unique after Rust normalization.
 
-### Explicit result annotations
+### Expression inference and explicit result annotations
 
-Expressions, functions, aggregates, ambiguous metadata, and custom declarations require exact columns:
+The analyzer infers expression result columns when SQLite guarantees a strict type and nullability:
+
+- aggregates: `COUNT(...)` (`i64`), `TOTAL(...)` (`f64`), `AVG(...)` (`Option<f64>`), `GROUP_CONCAT(...)` (`Option<String>`), `SUM(...)` (`Option<i64>` or `Option<f64>`), and `MIN`/`MAX` (`Option<T>` for single-arg aggregates);
+- `COALESCE(...)` and `IFNULL(...)` when non-null arguments share a proven type (non-null if any argument is provably non-null);
+- `CAST(expr AS INTEGER|REAL|TEXT|BLOB)` preserving the inner expression's nullability;
+- `+`, `-`, `*` over inferred numeric expressions, `CASE ... END` with matching branch types, and SQL literals.
+
+Window functions (`OVER (...)`), division/modulo, unmapped functions, ambiguous metadata, `NUMERIC`/`BOOLEAN`/`DATE`/`JSON` casts or declarations, and custom newtypes require exact `-- columns:` annotations:
 
 ```sql
 -- name: ResourceSummary :one
